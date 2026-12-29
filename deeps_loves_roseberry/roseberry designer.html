@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Roseberry Designer — Silent Dialogue Video Studio</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@latest/build/mp4-muxer.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js" defer></script>
 <style>
   :root {
     --bg-app: #0c0d10;
@@ -907,6 +907,49 @@
   .check-label input { accent-color: var(--accent); cursor: pointer; }
   .hint { font-size: 10.5px; color: var(--text-dim); line-height: 1.35; }
   .hidden-input { display: none; }
+
+.mob{display:none}
+#musicSheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,110%);visibility:hidden;width:min(480px,100%);z-index:61;background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+#musicSheet.open{transform:translate(-50%,0);visibility:visible}
+#saveState{font-size:11px;color:var(--text-dim);white-space:nowrap}
+@media (max-width:860px){
+ .app{height:100dvh;width:100%;grid-template-rows:52px minmax(0,1fr) 138px calc(62px + env(safe-area-inset-bottom))}
+ .topbar{padding:0 116px 0 10px;justify-content:flex-start;scrollbar-width:none}
+ #btnExportVideo{position:fixed;right:8px;top:8px;z-index:30}
+ .workspace{display:flex;flex-direction:column}
+ .stage{flex:1;padding:6px}
+ .stage-hud .mode-pill{display:none}
+ .panel{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));max-height:52dvh;z-index:50;border:1px solid var(--border-strong);border-radius:16px 16px 0 0;transform:translateY(130%);visibility:hidden;transition:transform .2s,visibility .2s}
+ .panel.open{transform:none;visibility:visible}
+ .panel>*{flex-shrink:0}
+ .timeline-header .topbar-group{display:none}
+ .timeline-header{padding:4px 10px}
+ #previewCanvas{touch-action:none}
+ input,select,textarea{font-size:16px!important}
+ input[type=range]{min-height:32px}
+ .modal{max-width:96vw;max-height:88dvh;overflow:auto}
+ .toast-container{bottom:215px;right:10px}
+ .mob{display:flex;overflow-x:auto;background:#000;padding:4px 4px env(safe-area-inset-bottom);scrollbar-width:none}
+ .mob button{flex:1 0 62px;flex-direction:column;background:none;border:0;color:var(--text);font-size:10.5px;display:flex;align-items:center;justify-content:center;gap:2px}
+ .mob button b{font-size:19px;font-weight:400}
+ .mob button.on{color:var(--accent)}
+}
+
+.topbar{overflow:visible;position:relative;z-index:70}
+.top-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+#appMenu{position:fixed;top:58px;right:8px;width:min(320px,calc(100vw - 16px));max-height:calc(100dvh - 70px);overflow:auto;background:var(--bg-card);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow-lg);padding:12px;display:none;flex-direction:column;gap:6px}
+#appMenu.open{display:flex}
+#appMenu h3{margin:8px 0 2px;font-size:12px;color:var(--text-muted);font-weight:600}
+#appMenu h3:first-child{margin-top:0}
+#appMenu button,#appMenu select,#appMenu .base-name-wrap{width:100%!important;min-height:42px;flex-shrink:0;text-align:left}
+#appMenu .seg{display:flex;flex-shrink:0}
+#appMenu .seg button{text-align:center}
+@media (max-width:860px){
+ .topbar{padding:0 10px;overflow:visible}
+ #btnExportVideo{position:static}
+ .brand-sub,#saveState.top,.top-actions #btnOpenRoseScript,.top-actions #btnMusic,.top-actions #ratioSwitcher{display:none}
+ .brand{white-space:nowrap;font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -949,6 +992,9 @@
         <input type="text" id="baseNameInput" value="roseberry" spellcheck="false">
       </div>
       <button id="btnExportZip" title="Download all frames as PNGs inside one folder (.zip)">Download Frames (.zip)</button>
+      <button id="btnMusic">Music</button>
+      <button id="btnNewProject">New project</button>
+      <span id="saveState"></span>
       <button class="btn-primary" id="btnExportVideo" title="Render silent 30fps video">Export Video</button>
     </div>
   </header>
@@ -1232,9 +1278,18 @@
     </div>
     <div class="timeline-track" id="timelineTrack"></div>
   </footer>
+<nav class="mob"><button type="button" data-tool="edit"><b>✎</b>Edit</button><button type="button" data-tool="photo"><b>▣</b>Photo</button><button type="button" data-tool="music"><b>♫</b>Music</button><button type="button" data-tool="btnAddFrame"><b>＋</b>Add</button><button type="button" data-tool="btnDupFrame"><b>⧉</b>Copy</button><button type="button" data-tool="btnDelFrame"><b>✕</b>Delete</button><button type="button" data-tool="left"><b>◀</b>Move left</button><button type="button" data-tool="right"><b>▶</b>Move right</button><button type="button" data-tool="btnAddCutaway"><b>✂</b>Cutaway</button></nav>
+
 </div>
 
 <!-- MODAL: ROSESCRIPT IMPORT -->
+<div id="musicSheet">
+ <strong>Music (optional)</strong>
+ <span id="musicName" class="hint">No music added. The video exports silent.</span>
+ <input type="file" id="musicInput" accept="audio/*" class="hidden-input">
+ <label>Volume <input type="range" id="musicVol" min="0" max="1" step="0.05" value="0.8" style="width:100%"></label>
+ <div style="display:flex;gap:8px"><button id="musicPick" class="btn-primary">Choose song</button><button id="musicRemove">Remove</button><button id="musicClose">Done</button></div>
+</div>
 <div class="modal-backdrop" id="roseScriptModal">
   <div class="modal">
     <div class="modal-header">
@@ -2575,6 +2630,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     if (state.currentTime >= total) {
       state.currentTime = 0; // Seamless loop
     }
+    musicSync();
     updateTimelineStats();
     renderCurrentPreview();
     requestAnimationFrame(playLoop);
@@ -2585,6 +2641,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     if (state.isPlaying) return;
     state.isPlaying = true;
     state.lastRafTs = 0;
+    musicSync(true);
     $('#btnPlayPause').innerHTML = '&#9646;&#9646; Pause';
     requestAnimationFrame(playLoop);
   }
@@ -2592,6 +2649,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
   function pausePlayback() {
     if (!state.isPlaying) return;
     state.isPlaying = false;
+    audio.pause();
     $('#btnPlayPause').innerHTML = '&#9654; Play';
     renderCurrentPreview();
   }
@@ -2944,6 +3002,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     const muxer = new Muxer({
       target,
       video: { codec: 'avc', width: w, height: h },
+      ...(music ? { audio: { codec: (await audioCodec()).mux, numberOfChannels: 2, sampleRate: 48000 } } : {}),
       fastStart: 'in-memory', // places moov atom at front -> instant seeking anywhere!
     });
 
@@ -3019,6 +3078,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     $('#exportStatusText').textContent = 'Finalizing seekable MP4 index (fastStart)...';
     await encoder.flush();
     encoder.close();
+    if (music) await addMusic(muxer, totalDur);
     muxer.finalize();
 
     const blob = new Blob([target.buffer], { type: 'video/mp4' });
@@ -3054,7 +3114,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     state.exportAbort = false;
 
     openModal('exportModal');
-    $('#exportModalTitle').textContent = 'Exporting Silent MP4';
+    $('#exportModalTitle').textContent = music ? 'Exporting MP4 with music' : 'Exporting Silent MP4';
     $('#exportStatusText').textContent = `Rendering ${state.frames.length} frames (${totalDur.toFixed(1)}s) at ${w}\u00d7${h}...`;
     $('#exportProgressFill').style.width = '0%';
     $('#exportDetailText').textContent = '0%';
@@ -3079,6 +3139,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     }
 
     // Fallback path: MediaRecorder (older browsers / offline without CDN)
+    if (music) toast('This browser can only export without music.', 'warn');
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
       closeModal('exportModal');
       state.isExporting = false;
@@ -3252,7 +3313,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     toast('Project saved as JSON.', 'ok');
   }
 
-  function importProjectJson(file) {
+  function importProjectJson(file, done) {
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -3290,8 +3351,10 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
         syncRightPanel();
         renderCurrentPreview();
         toast(`Loaded project (${state.frames.length} frames).`, 'ok');
+        done && done();
       } catch (err) {
         toast('Failed to load JSON project file.', 'err');
+        done && done();
       }
     };
     reader.readAsText(file);
@@ -3772,6 +3835,272 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
   }
 
   /* ======================== INITIALIZATION ======================== */
+
+  /* ===== MUSIC ===== */
+  let music = null; // { blob, name }
+  const audio = new Audio();
+  audio.loop = true;
+  function setMusic(m) {
+    music = m;
+    audio.pause();
+    if (audio.src) URL.revokeObjectURL(audio.src);
+    if (m) audio.src = URL.createObjectURL(m.blob); else audio.removeAttribute('src');
+    $('#musicName').textContent = m ? m.name : 'No music added. The video exports silent.';
+  }
+  function musicSync(start) {
+    if (!music) return;
+    const t = audio.duration ? state.currentTime % audio.duration : state.currentTime;
+    if (start || Math.abs(audio.currentTime - t) > 0.35) audio.currentTime = t;
+    if (audio.paused) audio.play().catch(() => {});
+  }
+  async function audioCodec() {
+    for (const [enc, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+      if (typeof AudioEncoder === 'undefined') break;
+      const r = await AudioEncoder.isConfigSupported({ codec: enc, sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 });
+      if (r.supported) return { enc, mux };
+    }
+    throw new Error('Audio encoding not supported');
+  }
+  async function addMusic(muxer, dur) {
+    const { enc } = await audioCodec();
+    const rate = 48000, len = Math.ceil(dur * rate);
+    const ctx = new OfflineAudioContext(2, len, rate);
+    const src = ctx.createBufferSource(), gain = ctx.createGain();
+    src.buffer = await ctx.decodeAudioData(await music.blob.arrayBuffer());
+    src.loop = true;
+    const vol = audio.volume;
+    gain.gain.setValueAtTime(vol, Math.max(0, dur - 1));
+    gain.gain.linearRampToValueAtTime(0, dur);
+    src.connect(gain).connect(ctx.destination);
+    src.start();
+    const buf = await ctx.startRendering();
+    let error = null;
+    const ae = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => { error = e; } });
+    ae.configure({ codec: enc, sampleRate: rate, numberOfChannels: 2, bitrate: 128000 });
+    for (let at = 0; at < len; at += 4800) {
+      const n = Math.min(4800, len - at), data = new Float32Array(n * 2);
+      data.set(buf.getChannelData(0).subarray(at, at + n), 0);
+      data.set(buf.getChannelData(1).subarray(at, at + n), n);
+      const ad = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(at / rate * 1e6), data });
+      ae.encode(ad);
+      ad.close();
+    }
+    await ae.flush();
+    ae.close();
+    if (error) throw error;
+  }
+
+  /* ===== AUTOSAVE (IndexedDB, this device) ===== */
+  let canSave = false, dirty = false, saveTimer = 0;
+  const db = new Promise((ok, no) => {
+    const r = indexedDB.open('roseberry-designer', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+  async function idb(mode, fn) {
+    const d = await db;
+    return new Promise((ok, no) => {
+      const tx = d.transaction('kv', mode), req = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => ok(req.result);
+      tx.onerror = tx.onabort = () => no(tx.error);
+    });
+  }
+  async function saveNow() {
+    clearTimeout(saveTimer);
+    if (!canSave || !dirty) return;
+    dirty = false;
+    const project = { app: 'roseberry-designer', version: 1, ratio: state.ratio, transition: state.transition,
+      transitionDuration: state.transitionDuration, baseName: $('#baseNameInput').value,
+      defaultPhoto: state.defaultPhoto, presets: state.presets, frames: state.frames };
+    try {
+      await idb('readwrite', st => st.put({ project, music, volume: audio.volume, selected: state.selectedFrameIndex }, 'last'));
+      $('#saveState').textContent = 'Saved';
+    } catch (e) { dirty = true; $('#saveState').textContent = 'Not saved'; }
+  }
+  function markDirty() {
+    if (!canSave) return;
+    dirty = true;
+    $('#saveState').textContent = 'Saving…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 600);
+  }
+  async function restoreProject() {
+    let saved;
+    try { saved = await idb('readonly', st => st.get('last')); }
+    catch (e) { $('#saveState').textContent = 'Autosave unavailable'; record(); return; }
+    if (!saved) { canSave = true; record(); return; }
+    audio.volume = saved.volume ?? 0.8;
+    $('#musicVol').value = audio.volume;
+    if (saved.music) setMusic(saved.music);
+    importProjectJson(new Blob([JSON.stringify(saved.project)]), () => {
+      state.selectedFrameIndex = clamp(saved.selected || 0, 0, state.frames.length - 1);
+      renderTimeline(); syncRightPanel(); renderCurrentPreview();
+      canSave = true;
+      record();
+    });
+  }
+
+  /* ===== MOBILE TOOLBAR ===== */
+  function bindExtras() {
+    const panels = { edit: $('#rightPanel'), photo: $('.panel-left'), music: $('#musicSheet') };
+    const show = key => {
+      for (const [k, el] of Object.entries(panels)) el.classList.toggle('open', k === key && !el.classList.contains('open'));
+      document.querySelectorAll('.mob button').forEach(b => b.classList.toggle('on', !!panels[b.dataset.tool]?.classList.contains('open')));
+    };
+    const move = d => {
+      const i = state.selectedFrameIndex, j = i + d;
+      if (j < 0 || j >= state.frames.length) return;
+      [state.frames[i], state.frames[j]] = [state.frames[j], state.frames[i]];
+      state.selectedFrameIndex = j;
+      renderTimeline(); syncRightPanel(); renderCurrentPreview();
+    };
+    $('.mob').addEventListener('click', e => {
+      const k = e.target.closest('button')?.dataset.tool;
+      if (!k) return;
+      if (panels[k]) show(k);
+      else if (k === 'left') move(-1);
+      else if (k === 'right') move(1);
+      else $('#' + k).click();
+    });
+    $('#previewCanvas').addEventListener('pointerdown', () => { if (!state.presetPickMode) show(null); });
+    $('#btnTogglePresetPick').addEventListener('click', () => show(null));
+    $('#btnMusic').onclick = () => show('music');
+    $('#musicClose').onclick = () => show(null);
+    $('#musicPick').onclick = () => $('#musicInput').click();
+    $('#musicRemove').onclick = () => setMusic(null);
+    $('#musicInput').onchange = e => {
+      const f = e.target.files[0];
+      if (f) setMusic({ blob: f, name: f.name });
+      e.target.value = '';
+    };
+    audio.volume = 0.8;
+    $('#musicVol').oninput = e => { audio.volume = +e.target.value; };
+    $('#btnNewProject').onclick = async () => {
+      if (!confirm('Delete the saved project on this device and start fresh?')) return;
+      canSave = false;
+      clearTimeout(saveTimer);
+      await idb('readwrite', st => st.delete('last'));
+      location.reload();
+    };
+    for (const ev of ['input', 'change', 'click', 'pointerup', 'keyup', 'drop', 'dragend', 'wheel'])
+      document.addEventListener(ev, markDirty, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+  }
+
+
+  /* ===== TOP MENU ===== */
+  function buildMenu() {
+    const bar = $('.topbar'), menu = document.createElement('div'), actions = document.createElement('div');
+    menu.id = 'appMenu';
+    actions.className = 'top-actions';
+    const groups = [...bar.querySelectorAll(':scope > .topbar-group')];
+    const wide = matchMedia('(min-width: 861px)');
+    const title = t => Object.assign(document.createElement('h3'), { textContent: t });
+    const label = (id, text) => { const el = $(id); el.textContent = text; return el; };
+    const toggle = Object.assign(document.createElement('button'), { type: 'button', textContent: '\u2630 Menu' });
+    toggle.setAttribute('aria-expanded', 'false');
+    const setOpen = v => { menu.classList.toggle('open', v); toggle.setAttribute('aria-expanded', v); };
+
+    const ratio = $('#ratioSwitcher'), script = label('#btnOpenRoseScript', 'Paste a script'), musicBtn = label('#btnMusic', '\u266b Music');
+    const ratioTitle = title('Video shape'), createTitle = title('Add');
+    menu.append(ratioTitle, createTitle,
+      title('Transition between shots'), $('#transitionMode'), $('#transitionDuration'),
+      title('Download'), $('.base-name-wrap'), label('#btnExportZip', 'Download photos (.zip)'),
+      title('Project'), label('#btnExportProject', 'Save backup file'), label('#btnImportProject', 'Open backup file'),
+      label('#btnNewProject', 'Start new project'), $('#saveState'));
+    actions.append(toggle, $('#btnExportVideo'));
+    bar.append(actions);
+    document.body.append(menu);
+
+    // Desktop keeps the common actions in the bar; phones keep them in the menu.
+    const place = () => {
+      ratioTitle.hidden = createTitle.hidden = wide.matches;
+      if (wide.matches) actions.prepend(ratio, script, musicBtn);
+      else { ratioTitle.after(ratio); createTitle.after(script); script.after(musicBtn); }
+    };
+    wide.addEventListener('change', () => { setOpen(false); place(); });
+    place();
+    groups[1].hidden = true;
+
+    toggle.onclick = () => setOpen(!menu.classList.contains('open'));
+    document.addEventListener('pointerdown', e => { if (!menu.contains(e.target) && e.target !== toggle) setOpen(false); });
+    menu.addEventListener('click', e => { if (e.target.closest('button')) setOpen(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
+  }
+
+
+  /* ===== UNDO / REDO ===== */
+  const KEYS = ['ratio', 'transition', 'transitionDuration', 'baseName', 'defaultPhoto', 'presets', 'frames'];
+  let past = [], future = [], current = null, histTimer = 0;
+  // Copies objects but shares strings, so large photos are not duplicated per step.
+  const copy = v => Array.isArray(v) ? v.map(copy)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v;
+  const same = (a, b) => a === b || (!!a && !!b && typeof a === 'object' && typeof b === 'object'
+    && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => same(a[k], b[k])));
+  const snapshot = () => {
+    state.baseName = $('#baseNameInput').value;
+    return copy(Object.fromEntries(KEYS.map(k => [k, state[k]])));
+  };
+  function syncUndoButtons() {
+    $('#btnUndo').disabled = !past.length;
+    $('#btnRedo').disabled = !future.length;
+  }
+  function record() {
+    clearTimeout(histTimer);
+    const next = snapshot();
+    if (current && !same(current, next)) {
+      past.push(current);
+      if (past.length > 60) past.shift();
+      future = [];
+    }
+    current = next;
+    syncUndoButtons();
+  }
+  function step(from, to) {
+    if (!current || state.isExporting) return;
+    record();
+    if (!from().length) return;
+    pausePlayback();
+    to().push(current);
+    current = from().pop();
+    Object.assign(state, copy(current));
+    state.selectedFrameIndex = clamp(state.selectedFrameIndex, 0, state.frames.length - 1);
+    state.currentTime = getFrameStartTime(state.selectedFrameIndex);
+    if (!state.presets[state.activePresetKey]) state.activePresetKey = 'wide';
+    $('#baseNameInput').value = state.baseName;
+    $('#transitionMode').value = state.transition;
+    $('#transitionDuration').value = String(state.transitionDuration);
+    $('#transitionDuration').disabled = state.transition === 'cut';
+    updateDefaultPhotoUI(); syncRatioButtons(); syncCanvasResolution(); renderPresetList(); syncPresetSliders();
+    renderTimeline(); syncRightPanel(); renderCurrentPreview();
+    syncUndoButtons();
+    markDirty();
+  }
+  const undo = () => step(() => past, () => future);
+  const redo = () => step(() => future, () => past);
+  function bindHistory() {
+    const box = document.createElement('div');
+    box.style.cssText = 'display:flex;gap:6px';
+    box.innerHTML = '<button type="button" class="btn-sm" id="btnUndo" title="Undo (Ctrl+Z)" disabled>\u21b6 Undo</button><button type="button" class="btn-sm" id="btnRedo" title="Redo (Ctrl+Y)" disabled>\u21b7 Redo</button>';
+    $('.stage-hud').prepend(box);
+    $('#btnUndo').onclick = undo;
+    $('#btnRedo').onclick = redo;
+    for (const ev of ['input', 'change', 'click', 'pointerup', 'keyup', 'drop', 'dragend', 'wheel'])
+      document.addEventListener(ev, () => {
+        if (!current) return;
+        clearTimeout(histTimer);
+        histTimer = setTimeout(record, 400);
+      }, { passive: true });
+    document.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if (!(e.ctrlKey || e.metaKey) || (k !== 'z' && k !== 'y')) return;
+      if (e.target.matches('textarea, input[type=text]')) return;
+      e.preventDefault();
+      (k === 'y' || e.shiftKey) ? redo() : undo();
+    });
+  }
+
   function init() {
     state.defaultPhoto.dataUrl = generateSampleSceneDataUrl();
     getImage(state.defaultPhoto.dataUrl);
@@ -3824,6 +4153,10 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
   }
 
   init();
+  bindExtras();
+  buildMenu();
+  bindHistory();
+  restoreProject();
 })();
 </script>
 </body>
