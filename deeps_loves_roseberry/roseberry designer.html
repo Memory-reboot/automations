@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Roseberry Designer — Silent Dialogue Video Studio</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@latest/build/mp4-muxer.min.js" defer></script>
 <style>
   :root {
     --bg-app: #0c0d10;
@@ -923,9 +924,17 @@
         <button data-ratio="1:1">1:1 &middot; 1080&times;1080</button>
       </div>
       <select id="transitionMode" title="Shot Transition Style" style="width:auto; padding:4px 8px; font-size:11.5px; font-weight:600;">
-        <option value="glide">Glide (0.45s)</option>
-        <option value="fade">Crossfade (0.35s)</option>
+        <option value="glide">Glide</option>
+        <option value="fade">Crossfade</option>
         <option value="cut">Hard Cut</option>
+      </select>
+      <select id="transitionDuration" title="Transition Duration" style="width:auto; padding:4px 6px; font-size:11.5px; font-weight:600;">
+        <option value="0.2">0.2s</option>
+        <option value="0.35">0.35s</option>
+        <option value="0.45" selected>0.45s</option>
+        <option value="0.6">0.6s</option>
+        <option value="0.8">0.8s</option>
+        <option value="1.0">1.0s</option>
       </select>
       <button class="btn-accent-soft" id="btnOpenRoseScript">Import RoseScript</button>
     </div>
@@ -1422,6 +1431,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
   const state = {
     ratio: '4:5',
     transition: 'glide', // 'glide' | 'fade' | 'cut'
+    transitionDuration: 0.45,
     baseName: 'roseberry',
     defaultPhoto: {
       dataUrl: null,
@@ -2033,7 +2043,8 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     if (!frame) return;
     const prevFrame = frameIndex > 0 ? state.frames[frameIndex - 1] : null;
     const trans = options.usePresetPick ? 'cut' : (state.transition || 'glide');
-    const transDur = trans === 'glide' ? 0.45 : (trans === 'fade' ? 0.35 : 0);
+    const configuredDur = Math.max(0.1, Math.min(1.5, parseFloat(state.transitionDuration) || 0.45));
+    const transDur = trans === 'cut' ? 0 : Math.min(configuredDur, (frame.duration || 1) * 0.5);
 
     // If not transitioning, or no previous frame, render directly
     if (!prevFrame || trans === 'cut' || localT >= transDur) {
@@ -2899,82 +2910,210 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     toast(`Imported ${parsed.frames.length} frames${customCount ? ` (${customCount} need custom photo)` : ''}!`, 'ok');
   }
 
-  /* ======================== EXPORT 1: SILENT VIDEO ======================== */
-  function pickVideoMime() {
-    // Prefer WebM VP9/VP8 first: Chrome's MediaRecorder produces rock-solid,
-    // non-truncated WebM files even for 80–120s high-res videos.
+  /* ======================== EXPORT 1: FAST SEEKABLE MP4 (WebCodecs) ======================== */
+  async function findSupportedAvcCodec(width, height, bitrate, fps) {
     const candidates = [
-      'video/webm;codecs=vp9',
-      'video/webm;codecs=vp8',
-      'video/webm',
-      'video/mp4;codecs=avc1.42E01E',
-      'video/mp4',
+      'avc1.64002a',
+      'avc1.4d002a',
+      'avc1.42002a',
+      'avc1.640028',
+      'avc1.4d0028',
+      'avc1.420028',
+      'avc1.42E01F',
     ];
-    for (const mime of candidates) {
-      if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(mime)) {
-        return mime;
-      }
+    for (const codec of candidates) {
+      try {
+        const res = await VideoEncoder.isConfigSupported({
+          codec, width, height, bitrate, framerate: fps,
+        });
+        if (res && res.supported) return codec;
+      } catch (_) {}
     }
-    return '';
+    return null;
   }
 
-  async function exportVideo() {
-    if (state.isExporting) return;
-    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
-      toast('Your browser does not support canvas video recording.', 'err');
-      return;
-    }
-    pausePlayback();
-    if (state.presetPickMode) setPresetPickMode(false);
+  async function exportVideoFastMp4(w, h, totalDur, baseName) {
+    const fps = 30;
+    const bitrate = 5_000_000;
+    const totalFrames = Math.max(1, Math.ceil(totalDur * fps));
+    const codec = await findSupportedAvcCodec(w, h, bitrate, fps);
+    if (!codec) throw new Error('No supported H.264 WebCodecs encoder found');
 
-    const { w, h } = RATIOS[state.ratio];
-    const totalDur = getTotalDuration();
-    const baseName = sanitizeBaseName($('#baseNameInput').value);
-    const mime = pickVideoMime();
-    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    const { Muxer, ArrayBufferTarget } = Mp4Muxer;
+    const target = new ArrayBufferTarget();
+    const muxer = new Muxer({
+      target,
+      video: { codec: 'avc', width: w, height: h },
+      fastStart: 'in-memory', // places moov atom at front -> instant seeking anywhere!
+    });
 
-    state.isExporting = true;
-    state.exportAbort = false;
+    let encoderError = null;
+    const encoder = new VideoEncoder({
+      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+      error: (err) => { encoderError = err; },
+    });
 
-    openModal('exportModal');
-    $('#exportModalTitle').textContent = 'Exporting Silent Video';
-    $('#exportStatusText').textContent = `Rendering ${state.frames.length} frames (${totalDur.toFixed(1)}s) at ${w}\u00d7${h}...`;
-    $('#exportFormatText').textContent = `30 fps \u00b7 ${ext.toUpperCase()} \u00b7 Zero Audio \u00b7 ${state.transition}`;
-    $('#exportProgressFill').style.width = '0%';
-    $('#exportDetailText').textContent = '0%';
+    encoder.configure({
+      codec,
+      width: w,
+      height: h,
+      bitrate,
+      framerate: fps,
+      latencyMode: 'quality',
+    });
 
     const offscreen = document.createElement('canvas');
     offscreen.width = w;
     offscreen.height = h;
     const octx = offscreen.getContext('2d', { alpha: false });
 
-    // Render frame 0 before starting recorder
+    const frameDurUs = Math.round(1_000_000 / fps);
+    const startTs = performance.now();
+    let lastUi = 0;
+
+    $('#exportFormatText').textContent = `30 fps \u00b7 H.264 MP4 (Seekable) \u00b7 Fast Render`;
+
+    for (let i = 0; i < totalFrames; i++) {
+      if (state.exportAbort || encoderError) break;
+
+      const t = Math.min(i / fps, Math.max(0, totalDur - 0.0001));
+      const info = getFrameAtTime(t);
+      renderSceneWithTransition(octx, w, h, info.index, info.localT, info.progress, { drawGuides: false });
+
+      const vf = new VideoFrame(offscreen, {
+        timestamp: Math.round((i * 1_000_000) / fps),
+        duration: frameDurUs,
+      });
+
+      // Keyframe every 1 second so dragging the video player slider to ANY second is instant
+      const isKeyFrame = (i % fps === 0);
+      encoder.encode(vf, { keyFrame: isKeyFrame });
+      vf.close();
+
+      // Backpressure so GPU/CPU queue stays bounded and fast
+      while (encoder.encodeQueueSize > 8 && !state.exportAbort && !encoderError) {
+        await new Promise(r => setTimeout(r, 4));
+      }
+
+      const now = performance.now();
+      if (now - lastUi > 100 || i === totalFrames - 1) {
+        lastUi = now;
+        const pct = Math.round(((i + 1) / totalFrames) * 100);
+        const elapsedSec = (now - startTs) / 1000;
+        const speed = elapsedSec > 0.2 ? ((i + 1) / fps / elapsedSec).toFixed(1) : '...';
+        $('#exportProgressFill').style.width = `${pct}%`;
+        $('#exportDetailText').textContent = `${pct}% \u00b7 ${i + 1}/${totalFrames} frames (${speed}\u00d7 speed)`;
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+
+    if (state.exportAbort) {
+      try { encoder.close(); } catch (_) {}
+      return { aborted: true };
+    }
+    if (encoderError) {
+      try { encoder.close(); } catch (_) {}
+      throw encoderError;
+    }
+
+    $('#exportStatusText').textContent = 'Finalizing seekable MP4 index (fastStart)...';
+    await encoder.flush();
+    encoder.close();
+    muxer.finalize();
+
+    const blob = new Blob([target.buffer], { type: 'video/mp4' });
+    triggerDownload(blob, `${baseName}.mp4`);
+    const tookSec = ((performance.now() - startTs) / 1000).toFixed(1);
+    return { aborted: false, sizeKb: Math.round(blob.size / 1024), tookSec };
+  }
+
+  function pickFallbackMime() {
+    const candidates = [
+      'video/mp4;codecs=avc1.42E01E',
+      'video/mp4',
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm',
+    ];
+    for (const mime of candidates) {
+      if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(mime)) return mime;
+    }
+    return '';
+  }
+
+  async function exportVideo() {
+    if (state.isExporting) return;
+    pausePlayback();
+    if (state.presetPickMode) setPresetPickMode(false);
+
+    const { w, h } = RATIOS[state.ratio];
+    const totalDur = getTotalDuration();
+    const baseName = sanitizeBaseName($('#baseNameInput').value);
+
+    state.isExporting = true;
+    state.exportAbort = false;
+
+    openModal('exportModal');
+    $('#exportModalTitle').textContent = 'Exporting Silent MP4';
+    $('#exportStatusText').textContent = `Rendering ${state.frames.length} frames (${totalDur.toFixed(1)}s) at ${w}\u00d7${h}...`;
+    $('#exportProgressFill').style.width = '0%';
+    $('#exportDetailText').textContent = '0%';
+
+    // Primary path: Ultra-fast WebCodecs + mp4-muxer (seekable fastStart MP4, faster than real time!)
+    const canWebCodecsMp4 = (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined' && typeof Mp4Muxer !== 'undefined');
+    if (canWebCodecsMp4) {
+      try {
+        const res = await exportVideoFastMp4(w, h, totalDur, baseName);
+        closeModal('exportModal');
+        state.isExporting = false;
+        if (res.aborted) {
+          toast('MP4 export cancelled.', 'warn');
+        } else {
+          toast(`Exported seekable MP4: ${baseName}.mp4 (${res.sizeKb} KB in ${res.tookSec}s)`, 'ok');
+        }
+        return;
+      } catch (err) {
+        console.warn('WebCodecs MP4 failed, falling back to MediaRecorder:', err);
+        toast('WebCodecs unavailable — using slower browser recorder fallback.', 'warn');
+      }
+    }
+
+    // Fallback path: MediaRecorder (older browsers / offline without CDN)
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+      closeModal('exportModal');
+      state.isExporting = false;
+      toast('Your browser does not support video export.', 'err');
+      return;
+    }
+
+    const mime = pickFallbackMime();
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    $('#exportFormatText').textContent = `30 fps \u00b7 ${ext.toUpperCase()} Fallback \u00b7 Real-time`;
+
+    const offscreen = document.createElement('canvas');
+    offscreen.width = w;
+    offscreen.height = h;
+    const octx = offscreen.getContext('2d', { alpha: false });
     renderSceneWithTransition(octx, w, h, 0, 0, 0, { drawGuides: false });
 
     const stream = offscreen.captureStream(30);
     stream.getAudioTracks().forEach(t => stream.removeTrack(t));
 
-    // 5 Mbps at 1080x1350 gives crisp anime line art without choking real-time encoder buffers
-    const recorderOpts = mime ? { mimeType: mime, videoBitsPerSecond: 5_000_000 } : { videoBitsPerSecond: 5_000_000 };
     let recorder;
     try {
-      recorder = new MediaRecorder(stream, recorderOpts);
-    } catch (err) {
+      recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 5_000_000 } : { videoBitsPerSecond: 5_000_000 });
+    } catch (_) {
       recorder = new MediaRecorder(stream);
     }
 
     const chunks = [];
     recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-
-    const finished = new Promise((resolve) => {
-      recorder.onstop = resolve;
-    });
+    const finished = new Promise((resolve) => { recorder.onstop = resolve; });
 
     recorder.start(1000);
     const startTs = performance.now();
-    let lastUiUpdate = 0;
+    let lastUi = 0;
 
-    // Reliable fixed-interval 30fps pump (never freezes like rAF on throttled tabs)
     const timer = setInterval(() => {
       if (state.exportAbort) {
         clearInterval(timer);
@@ -2987,8 +3126,8 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
       renderSceneWithTransition(octx, w, h, info.index, info.localT, info.progress, { drawGuides: false });
 
       const now = performance.now();
-      if (now - lastUiUpdate > 200 || elapsed >= totalDur) {
-        lastUiUpdate = now;
+      if (now - lastUi > 200 || elapsed >= totalDur) {
+        lastUi = now;
         const pct = Math.min(100, Math.round((clampedT / totalDur) * 100));
         $('#exportProgressFill').style.width = `${pct}%`;
         $('#exportDetailText').textContent = `${pct}% (${clampedT.toFixed(1)}s / ${totalDur.toFixed(1)}s)`;
@@ -3013,7 +3152,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
 
     const blob = new Blob(chunks, { type: mime || 'video/webm' });
     triggerDownload(blob, `${baseName}.${ext}`);
-    toast(`Exported silent video: ${baseName}.${ext} (${Math.round(blob.size / 1024)} KB)`, 'ok');
+    toast(`Exported silent video: ${baseName}.${ext}`, 'ok');
   }
 
   /* ======================== EXPORT 2: ZIP FRAME PACK ======================== */
@@ -3101,6 +3240,8 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
       app: 'roseberry-designer',
       version: 1,
       ratio: state.ratio,
+      transition: state.transition,
+      transitionDuration: state.transitionDuration,
       baseName: sanitizeBaseName($('#baseNameInput').value),
       defaultPhoto: state.defaultPhoto,
       presets: state.presets,
@@ -3120,6 +3261,15 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
           throw new Error('Invalid project structure');
         }
         state.ratio = data.ratio === '1:1' ? '1:1' : '4:5';
+        if (['glide', 'fade', 'cut'].includes(data.transition)) {
+          state.transition = data.transition;
+          $('#transitionMode').value = data.transition;
+        }
+        if (data.transitionDuration) {
+          state.transitionDuration = clamp(parseFloat(data.transitionDuration) || 0.45, 0.1, 1.5);
+          $('#transitionDuration').value = String(state.transitionDuration);
+        }
+        $('#transitionDuration').disabled = (state.transition === 'cut');
         state.baseName = sanitizeBaseName(data.baseName || 'roseberry');
         $('#baseNameInput').value = state.baseName;
         if (data.defaultPhoto && data.defaultPhoto.dataUrl) {
@@ -3220,9 +3370,13 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
       });
     });
 
-    // Transition Mode
+    // Transition Mode & Duration
     $('#transitionMode').addEventListener('change', (e) => {
       state.transition = e.target.value;
+      $('#transitionDuration').disabled = (state.transition === 'cut');
+    });
+    $('#transitionDuration').addEventListener('change', (e) => {
+      state.transitionDuration = clamp(parseFloat(e.target.value) || 0.45, 0.1, 1.5);
     });
 
     // Base filename
