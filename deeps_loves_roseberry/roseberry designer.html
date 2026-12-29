@@ -1802,38 +1802,50 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
         ? (state.presets[state.activePresetKey] || { zoom: 1, x: 0.5, y: 0.5 })
         : (frame.focus === 'custom' ? frame.customCrop : (state.presets[frame.focus] || state.presets.wide));
 
-      // Ken Burns factor (disable during preset pick so coordinates are exact)
+      // Smooth cosine-blended Ken Burns factor (butter-smooth start/stop like a real dolly)
       let kbFactor = 1.0;
       if (!usePresetPick && frame.motion !== 'static' && frame.motionIntensity > 0) {
         const amt = frame.motionIntensity / 100;
         const p = clamp(progress, 0, 1);
-        if (frame.motion === 'zoom_in') kbFactor = 1.0 + amt * p;
-        else if (frame.motion === 'zoom_out') kbFactor = 1.0 + amt * (1.0 - p);
+        const sineEase = 0.5 - 0.5 * Math.cos(Math.PI * p);
+        const smoothP = 0.35 * p + 0.65 * sineEase;
+        if (frame.motion === 'zoom_in') kbFactor = 1.0 + amt * smoothP;
+        else if (frame.motion === 'zoom_out') kbFactor = 1.0 + amt * (1.0 - smoothP);
       }
 
       const imgW = img.naturalWidth;
       const imgH = img.naturalHeight;
       const baseScale = Math.max(outW / imgW, outH / imgH);
-      const effScale = baseScale * Math.max(1, crop.zoom || 1) * kbFactor;
+      const staticScale = baseScale * Math.max(1, crop.zoom || 1);
 
-      const srcVisW = Math.min(imgW, outW / effScale);
-      const srcVisH = Math.min(imgH, outH / effScale);
+      // Compute fixed base crop once, then apply Ken Burns via GPU affine transform
+      // to eliminate integer source-pixel snapping / micro-jitter during slow zooms.
+      const baseVisW = Math.min(imgW, outW / staticScale);
+      const baseVisH = Math.min(imgH, outH / staticScale);
 
       let cx = clamp(crop.x ?? 0.5, 0, 1) * imgW;
       let cy = clamp(crop.y ?? 0.5, 0, 1) * imgH;
-      cx = clamp(cx, srcVisW / 2, imgW - srcVisW / 2);
-      cy = clamp(cy, srcVisH / 2, imgH - srcVisH / 2);
+      cx = clamp(cx, baseVisW / 2, imgW - baseVisW / 2);
+      cy = clamp(cy, baseVisH / 2, imgH - baseVisH / 2);
 
-      const sx = cx - srcVisW / 2;
-      const sy = cy - srcVisH / 2;
+      // Expand destination dimensions by baseScale*zoom and center via floating-point transform
+      const drawW = imgW * staticScale;
+      const drawH = imgH * staticScale;
+      const offsetX = (outW / 2) - (cx * staticScale);
+      const offsetY = (outH / 2) - (cy * staticScale);
 
       ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       const b = frame.brightness ?? 100;
       const c = frame.contrast ?? 100;
       if (b !== 100 || c !== 100) {
         ctx.filter = `brightness(${b}%) contrast(${c}%)`;
       }
-      ctx.drawImage(img, sx, sy, srcVisW, srcVisH, 0, 0, outW, outH);
+      ctx.translate(outW / 2, outH / 2);
+      ctx.scale(kbFactor, kbFactor);
+      ctx.translate(-outW / 2, -outH / 2);
+      ctx.drawImage(img, 0, 0, imgW, imgH, offsetX, offsetY, drawW, drawH);
       ctx.restore();
     } else if (needsCustom) {
       // Amber cutaway placeholder
@@ -2811,7 +2823,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     // Guarantee zero audio tracks
     stream.getAudioTracks().forEach(t => stream.removeTrack(t));
 
-    const recorderOpts = mime ? { mimeType: mime, videoBitsPerSecond: 8_000_000 } : { videoBitsPerSecond: 8_000_000 };
+    const recorderOpts = mime ? { mimeType: mime, videoBitsPerSecond: 10_000_000 } : { videoBitsPerSecond: 10_000_000 };
     let recorder;
     try {
       recorder = new MediaRecorder(stream, recorderOpts);
@@ -2844,12 +2856,12 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
       $('#exportDetailText').textContent = `${pct}% (${clampedT.toFixed(1)}s / ${totalDur.toFixed(1)}s)`;
 
       if (elapsed < totalDur) {
-        setTimeout(step, 1000 / 30);
+        requestAnimationFrame(step);
       } else {
-        setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 120);
+        setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 150);
       }
     };
-    step();
+    requestAnimationFrame(step);
 
     await finished;
     stream.getTracks().forEach(t => t.stop());
