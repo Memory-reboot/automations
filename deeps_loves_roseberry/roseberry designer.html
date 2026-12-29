@@ -922,6 +922,11 @@
         <button data-ratio="4:5" class="active">4:5 &middot; 1080&times;1350</button>
         <button data-ratio="1:1">1:1 &middot; 1080&times;1080</button>
       </div>
+      <select id="transitionMode" title="Shot Transition Style" style="width:auto; padding:4px 8px; font-size:11.5px; font-weight:600;">
+        <option value="glide">Glide (0.45s)</option>
+        <option value="fade">Crossfade (0.35s)</option>
+        <option value="cut">Hard Cut</option>
+      </select>
       <button class="btn-accent-soft" id="btnOpenRoseScript">Import RoseScript</button>
     </div>
 
@@ -1416,6 +1421,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
   /* ======================== STATE ======================== */
   const state = {
     ratio: '4:5',
+    transition: 'glide', // 'glide' | 'fade' | 'cut'
     baseName: 'roseberry',
     defaultPhoto: {
       dataUrl: null,
@@ -2012,38 +2018,163 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     $('#resolutionBadge').textContent = r.label;
   }
 
+  function getCropForFrame(frame) {
+    if (!frame) return { zoom: 1, x: 0.5, y: 0.5 };
+    if (frame.focus === 'custom') return frame.customCrop || { zoom: 1, x: 0.5, y: 0.5 };
+    return state.presets[frame.focus] || state.presets.wide || { zoom: 1, x: 0.5, y: 0.5 };
+  }
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function renderSceneWithTransition(ctx, outW, outH, frameIndex, localT, progress, options = {}) {
+    const frame = state.frames[frameIndex];
+    if (!frame) return;
+    const prevFrame = frameIndex > 0 ? state.frames[frameIndex - 1] : null;
+    const trans = options.usePresetPick ? 'cut' : (state.transition || 'glide');
+    const transDur = trans === 'glide' ? 0.45 : (trans === 'fade' ? 0.35 : 0);
+
+    // If not transitioning, or no previous frame, render directly
+    if (!prevFrame || trans === 'cut' || localT >= transDur) {
+      renderFrameToCanvas(ctx, outW, outH, frame, progress, options);
+      return;
+    }
+
+    const rawT = clamp(localT / transDur, 0, 1);
+    const e = easeInOutCubic(rawT);
+
+    // Check if both frames share the same photo source (so camera can glide smoothly!)
+    const prevUrl = prevFrame.photoMode === 'custom' ? prevFrame.customPhotoDataUrl : state.defaultPhoto.dataUrl;
+    const currUrl = frame.photoMode === 'custom' ? frame.customPhotoDataUrl : state.defaultPhoto.dataUrl;
+    const samePhoto = prevUrl && currUrl && prevUrl === currUrl;
+
+    if (trans === 'glide' && samePhoto) {
+      // Interpolate camera zoom & pan smoothly between previous shot and current shot!
+      const cPrev = getCropForFrame(prevFrame);
+      const cCurr = getCropForFrame(frame);
+      const prevEndScale = (prevFrame.motion === 'zoom_in' && prevFrame.motionIntensity > 0)
+        ? 1 + (prevFrame.motionIntensity / 100)
+        : 1.0;
+      const currStartScale = (frame.motion === 'zoom_out' && frame.motionIntensity > 0)
+        ? 1 + (frame.motionIntensity / 100)
+        : 1.0;
+
+      const zPrev = (cPrev.zoom || 1) * prevEndScale;
+      const zCurr = (cCurr.zoom || 1) * currStartScale;
+      const interpCrop = {
+        zoom: zPrev + (zCurr - zPrev) * e,
+        x: (cPrev.x ?? 0.5) + ((cCurr.x ?? 0.5) - (cPrev.x ?? 0.5)) * e,
+        y: (cPrev.y ?? 0.5) + ((cCurr.y ?? 0.5) - (cPrev.y ?? 0.5)) * e,
+      };
+
+      const glideFrame = {
+        ...frame,
+        focus: 'custom',
+        customCrop: interpCrop,
+        motion: 'static', // motion already folded into smooth glide
+        text_1: { ...frame.text_1, text: '' },
+        text_2: { ...frame.text_2, text: '' },
+      };
+      renderFrameToCanvas(ctx, outW, outH, glideFrame, 0, { ...options, drawGuides: false, recordHitBoxes: false });
+
+      // Crossfade previous text out and new text in
+      ctx.save();
+      ctx.globalAlpha = 1 - e;
+      drawTextOverlaysOnly(ctx, outW, outH, prevFrame, 1);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = e;
+      drawTextOverlaysOnly(ctx, outW, outH, frame, progress);
+      ctx.restore();
+    } else {
+      // Crossfade transition between frames (different photos or fade mode)
+      renderFrameToCanvas(ctx, outW, outH, prevFrame, 1, { ...options, drawGuides: false, recordHitBoxes: false });
+      ctx.save();
+      ctx.globalAlpha = e;
+      renderFrameToCanvas(ctx, outW, outH, frame, progress, { ...options, drawGuides: false, recordHitBoxes: false });
+      ctx.restore();
+    }
+  }
+
+  function drawTextOverlaysOnly(ctx, outW, outH, frame, progress) {
+    ['text_1', 'text_2'].forEach((key) => {
+      const tb = frame[key];
+      if (!tb || !tb.text || !tb.text.trim()) return;
+      const fontSize = Math.round((tb.size || 50) * (outW / 1080));
+      const maxPx = (clamp(tb.maxWidth || 46, 15, 95) / 100) * outW;
+      const lineHeight = fontSize * 1.22;
+      ctx.save();
+      ctx.font = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Helvetica, Arial, sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = tb.align || 'center';
+      const lines = wrapLines(ctx, tb.text.trim(), maxPx);
+      const totalH = lines.length * lineHeight;
+      let maxLineW = 0;
+      for (const ln of lines) maxLineW = Math.max(maxLineW, ctx.measureText(ln).width);
+      const cx = (clamp(tb.x, 0, 100) / 100) * outW;
+      const cy = (clamp(tb.y, 0, 100) / 100) * outH;
+      const startY = cy - totalH / 2 + lineHeight / 2;
+      let drawX = cx;
+      if (tb.align === 'left') drawX = cx - maxLineW / 2;
+      else if (tb.align === 'right') drawX = cx + maxLineW / 2;
+      const sh = clamp(tb.shadow ?? 70, 0, 100) / 100;
+      if (sh > 0) {
+        ctx.shadowColor = `rgba(0, 0, 0, ${(sh * 0.92).toFixed(2)})`;
+        ctx.shadowBlur = Math.round(14 * sh + 4);
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = Math.round(3 * sh);
+      }
+      const outlineW = parseFloat(tb.outline) || 0;
+      if (outlineW > 0) {
+        ctx.lineJoin = 'round';
+        ctx.miterLimit = 2;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.82)';
+        ctx.lineWidth = outlineW * 2 * (outW / 1080);
+        lines.forEach((ln, i) => ctx.strokeText(ln, drawX, startY + i * lineHeight));
+      }
+      ctx.fillStyle = tb.color || '#ffffff';
+      lines.forEach((ln, i) => ctx.fillText(ln, drawX, startY + i * lineHeight));
+      ctx.restore();
+    });
+  }
+
   function renderCurrentPreview() {
     if (!state.frames.length) return;
     const { w, h } = RATIOS[state.ratio];
-    let frame = getActiveFrame();
+    let idx = state.selectedFrameIndex;
+    let localT = 0;
     let progress = 0;
 
     if (state.isPlaying) {
       const info = getFrameAtTime(state.currentTime);
-      frame = info.frame;
+      idx = info.index;
+      localT = info.localT;
       progress = info.progress;
       if (info.index !== state.selectedFrameIndex) {
         state.selectedFrameIndex = info.index;
         updateTimelineActiveHighlight();
         syncRightPanel();
       }
+      renderSceneWithTransition(previewCtx, w, h, idx, localT, progress, {
+        drawGuides: false,
+        recordHitBoxes: false,
+        usePresetPick: false,
+      });
     } else {
-      // During static editing, compute progress if scrubber sits inside active frame
+      const frame = getActiveFrame();
       const start = getFrameStartTime(state.selectedFrameIndex);
       const dur = Math.max(1, frame.duration || 1);
       if (state.currentTime >= start && state.currentTime <= start + dur) {
         progress = clamp((state.currentTime - start) / dur, 0, 1);
-      } else {
-        progress = 0;
       }
+      renderFrameToCanvas(previewCtx, w, h, frame, progress, {
+        drawGuides: state.showGuides,
+        recordHitBoxes: !state.presetPickMode,
+        usePresetPick: state.presetPickMode,
+        forceOpaqueText: progress < 0.05 && frame.text_1.fadeIn,
+      });
     }
-
-    renderFrameToCanvas(previewCtx, w, h, frame, progress, {
-      drawGuides: state.showGuides && !state.isPlaying,
-      recordHitBoxes: !state.isPlaying && !state.presetPickMode,
-      usePresetPick: state.presetPickMode,
-      forceOpaqueText: !state.isPlaying && progress < 0.05 && frame.text_1.fadeIn,
-    });
   }
 
   function renderPresetList() {
@@ -2770,12 +2901,14 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
 
   /* ======================== EXPORT 1: SILENT VIDEO ======================== */
   function pickVideoMime() {
+    // Prefer WebM VP9/VP8 first: Chrome's MediaRecorder produces rock-solid,
+    // non-truncated WebM files even for 80–120s high-res videos.
     const candidates = [
-      'video/mp4;codecs=avc1.42E01E',
-      'video/mp4',
       'video/webm;codecs=vp9',
       'video/webm;codecs=vp8',
       'video/webm',
+      'video/mp4;codecs=avc1.42E01E',
+      'video/mp4',
     ];
     for (const mime of candidates) {
       if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(mime)) {
@@ -2806,24 +2939,23 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     openModal('exportModal');
     $('#exportModalTitle').textContent = 'Exporting Silent Video';
     $('#exportStatusText').textContent = `Rendering ${state.frames.length} frames (${totalDur.toFixed(1)}s) at ${w}\u00d7${h}...`;
-    $('#exportFormatText').textContent = `30 fps \u00b7 ${ext.toUpperCase()} \u00b7 Zero Audio`;
+    $('#exportFormatText').textContent = `30 fps \u00b7 ${ext.toUpperCase()} \u00b7 Zero Audio \u00b7 ${state.transition}`;
     $('#exportProgressFill').style.width = '0%';
     $('#exportDetailText').textContent = '0%';
 
     const offscreen = document.createElement('canvas');
     offscreen.width = w;
     offscreen.height = h;
-    const octx = offscreen.getContext('2d');
+    const octx = offscreen.getContext('2d', { alpha: false });
 
     // Render frame 0 before starting recorder
-    const first = getFrameAtTime(0);
-    renderFrameToCanvas(octx, w, h, first.frame, 0, { drawGuides: false });
+    renderSceneWithTransition(octx, w, h, 0, 0, 0, { drawGuides: false });
 
     const stream = offscreen.captureStream(30);
-    // Guarantee zero audio tracks
     stream.getAudioTracks().forEach(t => stream.removeTrack(t));
 
-    const recorderOpts = mime ? { mimeType: mime, videoBitsPerSecond: 10_000_000 } : { videoBitsPerSecond: 10_000_000 };
+    // 5 Mbps at 1080x1350 gives crisp anime line art without choking real-time encoder buffers
+    const recorderOpts = mime ? { mimeType: mime, videoBitsPerSecond: 5_000_000 } : { videoBitsPerSecond: 5_000_000 };
     let recorder;
     try {
       recorder = new MediaRecorder(stream, recorderOpts);
@@ -2838,32 +2970,38 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
       recorder.onstop = resolve;
     });
 
-    recorder.start(100);
+    recorder.start(1000);
     const startTs = performance.now();
+    let lastUiUpdate = 0;
 
-    const step = () => {
+    // Reliable fixed-interval 30fps pump (never freezes like rAF on throttled tabs)
+    const timer = setInterval(() => {
       if (state.exportAbort) {
-        recorder.stop();
+        clearInterval(timer);
+        if (recorder.state !== 'inactive') recorder.stop();
         return;
       }
       const elapsed = (performance.now() - startTs) / 1000;
       const clampedT = Math.min(elapsed, totalDur);
       const info = getFrameAtTime(clampedT);
-      renderFrameToCanvas(octx, w, h, info.frame, info.progress, { drawGuides: false });
+      renderSceneWithTransition(octx, w, h, info.index, info.localT, info.progress, { drawGuides: false });
 
-      const pct = Math.min(100, Math.round((clampedT / totalDur) * 100));
-      $('#exportProgressFill').style.width = `${pct}%`;
-      $('#exportDetailText').textContent = `${pct}% (${clampedT.toFixed(1)}s / ${totalDur.toFixed(1)}s)`;
-
-      if (elapsed < totalDur) {
-        requestAnimationFrame(step);
-      } else {
-        setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 150);
+      const now = performance.now();
+      if (now - lastUiUpdate > 200 || elapsed >= totalDur) {
+        lastUiUpdate = now;
+        const pct = Math.min(100, Math.round((clampedT / totalDur) * 100));
+        $('#exportProgressFill').style.width = `${pct}%`;
+        $('#exportDetailText').textContent = `${pct}% (${clampedT.toFixed(1)}s / ${totalDur.toFixed(1)}s)`;
       }
-    };
-    requestAnimationFrame(step);
+
+      if (elapsed >= totalDur) {
+        clearInterval(timer);
+        setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 280);
+      }
+    }, 1000 / 30);
 
     await finished;
+    clearInterval(timer);
     stream.getTracks().forEach(t => t.stop());
     closeModal('exportModal');
     state.isExporting = false;
@@ -2875,7 +3013,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
 
     const blob = new Blob(chunks, { type: mime || 'video/webm' });
     triggerDownload(blob, `${baseName}.${ext}`);
-    toast(`Exported silent video: ${baseName}.${ext}`, 'ok');
+    toast(`Exported silent video: ${baseName}.${ext} (${Math.round(blob.size / 1024)} KB)`, 'ok');
   }
 
   /* ======================== EXPORT 2: ZIP FRAME PACK ======================== */
@@ -3080,6 +3218,11 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
         renderTimelineThumbnails();
         renderCurrentPreview();
       });
+    });
+
+    // Transition Mode
+    $('#transitionMode').addEventListener('change', (e) => {
+      state.transition = e.target.value;
     });
 
     // Base filename
