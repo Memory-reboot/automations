@@ -44,7 +44,7 @@
                        "contrast":  100,
                        "vignette":  14,
                        "text_1":  {
-                                      "text":  "â€œWhat are you mostly made of?â€",
+                                      "text":  "\u201cWhat are you mostly made of?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -57,7 +57,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œWater.â€",
+                                      "text":  "\u201cWater.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -88,7 +88,7 @@
                        "contrast":  100,
                        "vignette":  15,
                        "text_1":  {
-                                      "text":  "â€œAnd whatâ€™s water made of?â€",
+                                      "text":  "\u201cAnd what\u2019s water made of?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -101,7 +101,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œHydrogen and oxygen.â€",
+                                      "text":  "\u201cHydrogen and oxygen.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -132,7 +132,7 @@
                        "contrast":  100,
                        "vignette":  16,
                        "text_1":  {
-                                      "text":  "â€œWhere did the hydrogen come from?â€",
+                                      "text":  "\u201cWhere did the hydrogen come from?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -145,7 +145,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œThe Big Bang.â€",
+                                      "text":  "\u201cThe Big Bang.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -176,7 +176,7 @@
                        "contrast":  100,
                        "vignette":  16,
                        "text_1":  {
-                                      "text":  "â€œHow long ago?â€",
+                                      "text":  "\u201cHow long ago?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -189,7 +189,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œAlmost 14 billion years ago.â€",
+                                      "text":  "\u201cAlmost 14 billion years ago.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -220,7 +220,7 @@
                        "contrast":  100,
                        "vignette":  20,
                        "text_1":  {
-                                      "text":  "â€œSo part of you is that old?â€",
+                                      "text":  "\u201cSo part of you is that old?\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -264,7 +264,7 @@
                        "contrast":  100,
                        "vignette":  20,
                        "text_1":  {
-                                      "text":  "â€œYes.â€",
+                                      "text":  "\u201cYes.\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -308,7 +308,7 @@
                        "contrast":  100,
                        "vignette":  16,
                        "text_1":  {
-                                      "text":  "â€œAnd the rest of you?â€",
+                                      "text":  "\u201cAnd the rest of you?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -321,7 +321,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œCarbon. Calcium. Iron.â€",
+                                      "text":  "\u201cCarbon. Calcium. Iron.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -352,7 +352,7 @@
                        "contrast":  100,
                        "vignette":  20,
                        "text_1":  {
-                                      "text":  "â€œDid the Big Bang make those too?â€",
+                                      "text":  "\u201cDid the Big Bang make those too?\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -396,7 +396,7 @@
                        "contrast":  100,
                        "vignette":  22,
                        "text_1":  {
-                                      "text":  "â€œNo.â€",
+                                      "text":  "\u201cNo.\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -440,7 +440,7 @@
                        "contrast":  100,
                        "vignette":  22,
                        "text_1":  {
-                                      "text":  "â€œThen what did?â€",
+                                      "text":  "\u201cThen what did?\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -484,7 +484,7 @@
                        "contrast":  100,
                        "vignette":  24,
                        "text_1":  {
-                                      "text":  "â€œStars.â€",
+                                      "text":  "\u201cStars.\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -528,7 +528,7 @@
                        "contrast":  100,
                        "vignette":  16,
                        "text_1":  {
-                                      "text":  "â€œHow?â€",
+                                      "text":  "\u201cHow?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -541,7 +541,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œThey crush light elements into heavier ones.â€",
+                                      "text":  "\u201cThey crush light elements into heavier ones.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -572,7 +572,7 @@
                        "contrast":  100,
                        "vignette":  16,
                        "text_1":  {
-                                      "text":  "â€œWhat happens when a star runs out of fuel?â€",
+                                      "text":  "\u201cWhat happens when a star runs out of fuel?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -585,7 +585,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œIt dies.â€",
+                                      "text":  "\u201cIt dies.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -616,7 +616,7 @@
                        "contrast":  100,
                        "vignette":  18,
                        "text_1":  {
-                                      "text":  "â€œDo the biggest ones explode?â€",
+                                      "text":  "\u201cDo the biggest ones explode?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -629,7 +629,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œViolently.â€",
+                                      "text":  "\u201cViolently.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -660,7 +660,7 @@
                        "contrast":  100,
                        "vignette":  18,
                        "text_1":  {
-                                      "text":  "â€œWhere does it all go?â€",
+                                      "text":  "\u201cWhere does it all go?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -673,7 +673,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œOut into the dark.â€",
+                                      "text":  "\u201cOut into the dark.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -704,7 +704,7 @@
                        "contrast":  100,
                        "vignette":  17,
                        "text_1":  {
-                                      "text":  "â€œAnd then?â€",
+                                      "text":  "\u201cAnd then?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -717,7 +717,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œIt drifts. It cools.â€",
+                                      "text":  "\u201cIt drifts. It cools.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -748,7 +748,7 @@
                        "contrast":  100,
                        "vignette":  17,
                        "text_1":  {
-                                      "text":  "â€œDoes it stay there?â€",
+                                      "text":  "\u201cDoes it stay there?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -761,7 +761,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œNo. It gathers.â€",
+                                      "text":  "\u201cNo. It gathers.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -792,7 +792,7 @@
                        "contrast":  100,
                        "vignette":  17,
                        "text_1":  {
-                                      "text":  "â€œInto what?â€",
+                                      "text":  "\u201cInto what?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -805,7 +805,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œNew stars. New worlds.â€",
+                                      "text":  "\u201cNew stars. New worlds.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -836,7 +836,7 @@
                        "contrast":  100,
                        "vignette":  22,
                        "text_1":  {
-                                      "text":  "â€œLike Earth?â€",
+                                      "text":  "\u201cLike Earth?\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -880,7 +880,7 @@
                        "contrast":  100,
                        "vignette":  22,
                        "text_1":  {
-                                      "text":  "â€œLike Earth.â€",
+                                      "text":  "\u201cLike Earth.\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -924,7 +924,7 @@
                        "contrast":  100,
                        "vignette":  16,
                        "text_1":  {
-                                      "text":  "â€œDid Earth make its own iron?â€",
+                                      "text":  "\u201cDid Earth make its own iron?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -937,7 +937,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œNo. It inherited it.â€",
+                                      "text":  "\u201cNo. It inherited it.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -968,7 +968,7 @@
                        "contrast":  100,
                        "vignette":  17,
                        "text_1":  {
-                                      "text":  "â€œFrom whom?â€",
+                                      "text":  "\u201cFrom whom?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -981,7 +981,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œStars that died before our sun was born.â€",
+                                      "text":  "\u201cStars that died before our sun was born.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -1012,7 +1012,7 @@
                        "contrast":  100,
                        "vignette":  18,
                        "text_1":  {
-                                      "text":  "â€œWhat carries oxygen through your blood?â€",
+                                      "text":  "\u201cWhat carries oxygen through your blood?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -1025,7 +1025,7 @@
                                       "fadeIn":  false
                                   },
                        "text_2":  {
-                                      "text":  "â€œIron.â€",
+                                      "text":  "\u201cIron.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
@@ -1056,7 +1056,7 @@
                        "contrast":  100,
                        "vignette":  22,
                        "text_1":  {
-                                      "text":  "â€œSo whatâ€™s flowing through you right now?â€",
+                                      "text":  "\u201cSo what\u2019s flowing through you right now?\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -1100,7 +1100,7 @@
                        "contrast":  100,
                        "vignette":  22,
                        "text_1":  {
-                                      "text":  "â€œSomething a star made.â€",
+                                      "text":  "\u201cSomething a star made.\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -1144,7 +1144,7 @@
                        "contrast":  100,
                        "vignette":  23,
                        "text_1":  {
-                                      "text":  "â€œHow old is it?â€",
+                                      "text":  "\u201cHow old is it?\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -1188,7 +1188,7 @@
                        "contrast":  100,
                        "vignette":  24,
                        "text_1":  {
-                                      "text":  "â€œBillions of years.â€",
+                                      "text":  "\u201cBillions of years.\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -1232,7 +1232,7 @@
                        "contrast":  100,
                        "vignette":  24,
                        "text_1":  {
-                                      "text":  "â€œWhere was it before you?â€",
+                                      "text":  "\u201cWhere was it before you?\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -1276,7 +1276,7 @@
                        "contrast":  100,
                        "vignette":  24,
                        "text_1":  {
-                                      "text":  "â€œDrifting through space.â€",
+                                      "text":  "\u201cDrifting through space.\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -1320,7 +1320,7 @@
                        "contrast":  100,
                        "vignette":  26,
                        "text_1":  {
-                                      "text":  "â€œWhat are you doing when you look up at night?â€",
+                                      "text":  "\u201cWhat are you doing when you look up at night?\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -1364,7 +1364,7 @@
                        "contrast":  100,
                        "vignette":  28,
                        "text_1":  {
-                                      "text":  "â€œ...Looking back.â€",
+                                      "text":  "\u201c...Looking back.\u201d",
                                       "pos":  "top_center",
                                       "x":  50,
                                       "y":  24,
@@ -1408,7 +1408,7 @@
                        "contrast":  100,
                        "vignette":  18,
                        "text_1":  {
-                                      "text":  "â€œWhy does it feel like home?â€",
+                                      "text":  "\u201cWhy does it feel like home?\u201d",
                                       "pos":  "top_left",
                                       "x":  27,
                                       "y":  27,
@@ -1421,7 +1421,7 @@
                                       "fadeIn":  true
                                   },
                        "text_2":  {
-                                      "text":  "â€œBecause itâ€™s where I came from.â€",
+                                      "text":  "\u201cBecause it\u2019s where I came from.\u201d",
                                       "pos":  "top_right",
                                       "x":  73,
                                       "y":  31,
