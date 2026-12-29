@@ -25,9 +25,8 @@ No backend, no build step, and zero audio/music—just open `roseberry designer.
 1. Download or open **`roseberry designer.html`** in Chrome, Edge, or any modern browser.
 2. Upload your two-character scene image under **Default Photo** (or test immediately with the built-in sample guide).
 3. Calibrate your global **`wide`**, **`char1`**, and **`char2`** presets using **Pick on Canvas** or the Zoom / Pan sliders.
-4. Click **Load .json** and select **`sample_project.json`** to load the 26-frame *"What Are You Mostly Made Of?"* dialogue sequence—or click **Import RoseScript** to paste your own script.
-5. Upload a galaxy/space image on **Frame 25** (marked with an amber `Upload!` badge).
-6. Preview with **Play** (`Space`), then click **Export Video** or **Download Frames (.zip)**.
+4. Click **Load .json** and select **`sample_project.json`** to load the 32-frame *"What Are You Mostly Made Of?"* dialogue sequence—or click **Import RoseScript** to paste your own script.
+5. Preview with **Play** (`Space`), then click **Export Video** or **Download Frames (.zip)**.
 
 > **Offline note:** Everything runs 100% offline except JSZip, which loads from a lightweight CDN for `.zip` frame pack exports.
 
