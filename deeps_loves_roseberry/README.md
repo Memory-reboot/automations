@@ -1,5 +1,6 @@
 # Roseberry Designer
 
+https://memory-reboot.github.io/automations/deeps_loves_roseberry/roseberry%20designer.html
 A single-file, 100% client-side studio web app for creating **silent Instagram dialogue videos** (`4:5` portrait `1080×1350` or `1:1` square `1080×1080`) and full-resolution PNG frame packs from a two-character scene photo.
 
 No backend, no build step, and zero audio/music—just open `roseberry designer.html` in your browser and start editing.
