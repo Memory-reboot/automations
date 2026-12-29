@@ -2911,7 +2911,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
   }
 
   function updateRoseScriptPreview() {
-    const parsed = parseRoseScript($('#roseScriptInput').value);
+    const parsed = readScript();
     const totalDur = parsed.frames.reduce((a, f) => a + f.duration, 0);
     const customCount = parsed.frames.filter(f => f.photoMode === 'custom').length;
     $('#rsSumRatio').textContent = parsed.ratio || state.ratio;
@@ -2922,7 +2922,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
 
     const list = $('#rsPreviewList');
     if (!parsed.frames.length) {
-      list.innerHTML = `<div class="rs-row"><span class="rs-row-text">No valid [FRAME N] blocks detected yet.</span></div>`;
+      list.innerHTML = `<div class="rs-row"><span class="rs-row-text">No frames found yet. Check the script or JSON.</span></div>`;
       return;
     }
     list.innerHTML = parsed.frames.map((f, i) => {
@@ -2939,9 +2939,9 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
   }
 
   function applyRoseScript(mode = 'replace') {
-    const parsed = parseRoseScript($('#roseScriptInput').value);
+    const parsed = readScript();
     if (!parsed.frames.length) {
-      toast('No valid frames found in RoseScript.', 'warn');
+      toast('No frames found. Check the script or JSON.', 'warn');
       return;
     }
     if (parsed.ratio) {
@@ -2959,6 +2959,14 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
       state.currentTime = 0;
     } else {
       state.frames.push(...parsed.frames);
+    }
+    const pr = parsed.project;
+    if (pr && mode === 'replace') {
+      if (pr.presets?.wide) state.presets = pr.presets;
+      if (pr.defaultPhoto?.dataUrl) { state.defaultPhoto = pr.defaultPhoto; updateDefaultPhotoUI(); }
+      if (['glide', 'fade', 'cut'].includes(pr.transition)) state.transition = $('#transitionMode').value = pr.transition;
+      $('#transitionDuration').disabled = state.transition === 'cut';
+      renderPresetList(); syncPresetSliders();
     }
     closeModal('roseScriptModal');
     renderTimeline();
@@ -4002,7 +4010,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     toggle.setAttribute('aria-expanded', 'false');
     const setOpen = v => { menu.classList.toggle('open', v); toggle.setAttribute('aria-expanded', v); };
 
-    const ratio = $('#ratioSwitcher'), script = label('#btnOpenRoseScript', 'Paste a script'), musicBtn = label('#btnMusic', '\u266b Music');
+    const ratio = $('#ratioSwitcher'), script = label('#btnOpenRoseScript', 'Paste or upload script'), musicBtn = label('#btnMusic', '\u266b Music');
     const ratioTitle = title('Video shape'), createTitle = title('Add');
     menu.append(ratioTitle, createTitle,
       title('Transition between shots'), $('#transitionMode'), $('#transitionDuration'),
@@ -4101,6 +4109,50 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
     });
   }
 
+
+  /* ===== SCRIPT: TEXT OR JSON, PASTED OR UPLOADED ===== */
+  let rsFileText = null; // large uploads stay out of the text box so phones don't freeze
+  function readScript() {
+    const raw = (rsFileText ?? $('#roseScriptInput').value).trim().replace(/^```\w*\s*|\s*```$/g, '');
+    if (!raw.startsWith('{') && !/^\[\s*\{/.test(raw)) return parseRoseScript(raw);
+    try {
+      const data = JSON.parse(raw);
+      const list = Array.isArray(data) ? data : data.frames;
+      const block = (t, pos) => {
+        const o = typeof t === 'string' ? { text: t } : t || {};
+        return { ...makeTextBlock('', o.pos || pos), ...o };
+      };
+      const frames = list.map(f => makeFrame({ ...f, id: uid(), duration: clamp(parseFloat(f.duration) || 3, 1, 10),
+        focus: String(f.focus || 'wide'), text_1: block(f.text_1, 'top_left'), text_2: block(f.text_2, 'top_right') }));
+      return { frames, project: data,
+        ratio: ['4:5', '1:1'].includes(data.ratio) ? data.ratio : null,
+        baseName: data.baseName ? sanitizeBaseName(data.baseName) : null };
+    } catch (e) {
+      return { frames: [], ratio: null, baseName: null };
+    }
+  }
+  function bindScriptUpload() {
+    const box = $('#roseScriptInput');
+    const bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px';
+    bar.innerHTML = '<button type="button" class="btn-sm btn-primary" id="rsUpload">Upload JSON or text file</button><button type="button" class="btn-sm" id="rsClear">Clear box</button><input type="file" id="rsFile" class="hidden-input" accept=".json,.txt,application/json,text/plain">';
+    box.before(bar);
+    box.placeholder = 'Paste your script or JSON here';
+    $('#rsUpload').onclick = () => $('#rsFile').click();
+    $('#rsClear').onclick = () => { rsFileText = null; box.value = ''; updateRoseScriptPreview(); };
+    box.addEventListener('input', () => { rsFileText = null; updateRoseScriptPreview(); });
+    $('#rsFile').onchange = async e => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      const text = await f.text();
+      rsFileText = text.length > 100000 ? text : null;
+      box.value = rsFileText ? `${f.name} loaded. Check the list below, then tap Apply to Timeline.` : text;
+      updateRoseScriptPreview();
+      if (!readScript().frames.length) toast('No frames found in that file.', 'warn');
+    };
+  }
+
   function init() {
     state.defaultPhoto.dataUrl = generateSampleSceneDataUrl();
     getImage(state.defaultPhoto.dataUrl);
@@ -4155,6 +4207,7 @@ Now write a 10-frame RoseScript about: [YOUR TOPIC HERE]`;
   init();
   bindExtras();
   buildMenu();
+  bindScriptUpload();
   bindHistory();
   restoreProject();
 })();
